@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Моушен-токены — эталон и эксперимент</title>
+<style>
+  :root{
+    --paper:#E7EBE8; --panel:#F6F8F6; --ink:#14201B; --muted:#6B7A72;
+    --line:#C9D2CC; --line-soft:#DDE4DF; --signal:#1E49C9; --signal-soft:#E3E9FB; --note:#A4501C;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    background-image:
+      repeating-linear-gradient(to right,rgba(20,32,27,.035) 0 1px,transparent 1px 8px),
+      repeating-linear-gradient(to bottom,rgba(20,32,27,.035) 0 1px,transparent 1px 8px);
+    font-family:var(--sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1000px;margin:0 auto;padding:48px 24px 72px}
+
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 18px}
+  h1{font-family:var(--mono);font-size:clamp(26px,4.4vw,38px);font-weight:600;letter-spacing:-.01em;line-height:1.12;margin:0 0 16px}
+  .lede{max-width:62ch;margin:0 0 28px;color:#38473F}
+
+  .rswitch{display:flex;align-items:center;gap:14px;border:1px solid var(--line);background:var(--panel);padding:14px 16px;margin-bottom:56px}
+  .rswitch label{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+  .rswitch p{margin:0;font-size:13px;color:var(--muted);flex:1;min-width:200px}
+  .rswitch input{width:16px;height:16px;accent-color:var(--signal);cursor:pointer}
+
+  .bench{border-top:1px solid var(--ink);padding-top:20px;margin-bottom:72px}
+  .bench:last-of-type{margin-bottom:0}
+  .bench-tag{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--signal);margin:0 0 10px}
+  .bench h2{font-family:var(--mono);font-size:22px;font-weight:600;margin:0 0 10px}
+  .bench .why{max-width:64ch;margin:0 0 22px;color:#38473F}
+
+  .scenario{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-start;
+    border:1px solid var(--line);background:var(--panel);padding:13px 15px;margin-bottom:16px}
+  .scenario > div{min-width:150px}
+
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media(max-width:780px){.duo{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;min-width:0}
+  .col > .cell{border-bottom:0}
+
+  .cell{border:1px solid var(--line);background:var(--panel);overflow:hidden}
+  .col.exp > .cell,.col.exp > .panel{border-color:var(--signal)}
+  .cell-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 12px;
+    border-bottom:1px solid var(--line-soft);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .cell-head span:last-child{letter-spacing:0;text-transform:none;color:var(--muted);font-size:11px}
+  .col.exp .cell-head{background:#FBFCFF;border-bottom-color:var(--signal-soft);color:var(--signal)}
+  .col.exp .cell-head span:last-child{color:#4B62B8}
+
+  .panel{border:1px solid var(--line);background:var(--panel);padding:14px 15px 16px;flex:1}
+  .row{margin-bottom:18px}
+  .row:last-child{margin-bottom:0}
+  .plabel{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  .ro{font-family:var(--mono);font-size:12.5px;line-height:1.7;color:var(--ink)}
+  .ro em{font-style:normal;color:var(--muted)}
+
+  input[type=range]{width:100%;accent-color:var(--signal)}
+  select{width:100%;font-family:var(--mono);font-size:12px;padding:8px 10px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:0}
+  .ticks{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:7px}
+  .ticks b{color:var(--signal);font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+  .presets button{font-family:var(--mono);font-size:10px;padding:5px 7px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer}
+  .presets button:hover{border-color:var(--signal);color:var(--signal)}
+  .presets button.on{background:var(--signal);border-color:var(--signal);color:#fff}
+
+  .radios{display:flex;flex-direction:column;gap:8px}
+  .radios label{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer;color:#38473F}
+  .radios input{margin-top:4px;accent-color:var(--signal);flex:none}
+  .radios b{color:var(--ink)}
+
+  .fieldrow{display:flex;gap:6px;margin-bottom:8px}
+  .fieldrow input[type=text]{flex:1;min-width:0;font-family:var(--mono);font-size:11.5px;padding:7px 9px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .fieldrow input[readonly]{background:#F1F4F2;color:var(--signal)}
+  .fieldrow button{white-space:nowrap;padding:7px 9px;font-size:10.5px}
+  .numrow{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .numrow label{display:flex;flex-direction:column;gap:3px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .numrow input{width:100%;font-family:var(--mono);font-size:12px;padding:6px 7px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+
+  .curvebox{border:1px solid var(--line-soft);background:#F1F4F2;margin-top:9px;padding:6px 8px 3px}
+  .curvebox canvas{display:block;width:100%;height:92px}
+  .curvebox .cap{font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:#9AA6A0;padding-top:3px;display:flex;justify-content:space-between;gap:6px}
+  #b3Edit{cursor:grab} #b3Edit:active{cursor:grabbing}
+
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+  button.act{font-family:var(--mono);font-size:12px;letter-spacing:.04em;background:var(--ink);color:var(--paper);border:0;padding:9px 14px;cursor:pointer}
+  button.act:hover{background:#26382F}
+  button.act.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  button.act.ghost:hover{background:#DFE5E1}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+
+  .meters{display:flex;gap:22px;flex-wrap:wrap;margin-top:16px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .meters div b{display:block;font-size:17px;color:var(--ink);font-weight:600;letter-spacing:-.01em;margin-bottom:2px}
+  .meters div.hot b{color:var(--note)}
+  .panel .meters{margin-top:0;gap:16px}
+  .panel .meters div b{font-size:15px}
+
+  .tstage{position:relative;height:150px;background:#EDF1EE;overflow:hidden}
+  .toast{position:absolute;left:12px;right:12px;bottom:12px;background:var(--ink);color:var(--paper);
+    border-radius:8px;padding:11px 13px;font-size:13px;opacity:0;will-change:transform,opacity}
+  .toast .tsub{display:block;font-family:var(--mono);font-size:10px;color:#9FB0A7;letter-spacing:.05em;margin-top:3px}
+  .col.exp .toast{background:#16305E}
+
+  .phone{background:#EDF1EE;padding:10px}
+  .screen{background:#fff;border:1px solid var(--line);border-radius:12px;height:280px;overflow:hidden;display:flex;flex-direction:column}
+  .screen-bar{height:28px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;padding:0 11px;flex:none;
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:#9AA6A0}
+  .screen-body{flex:1;overflow:hidden;padding:8px 10px}
+  .screen-body.cards{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-content:start}
+  .fitem{opacity:0}
+  .frow{display:flex;gap:9px;align-items:center;padding:5px 0}
+  .thumb{width:32px;height:32px;border-radius:8px;background:#E9EDEB;flex:none}
+  .flines{flex:1;min-width:0}
+  .fname{font-size:11.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fsub{font-size:10.5px;color:var(--muted)}
+  .fprice{font-family:var(--mono);font-size:10.5px;flex:none}
+  .fitem .pic{height:52px;border-radius:8px;background:#E9EDEB;margin-bottom:6px}
+  .ln{height:8px;border-radius:2px;background:#E9EDEB;margin-bottom:6px}
+  .ln.short{width:46%;margin-bottom:0}
+  .sk{position:relative;overflow:hidden}
+  .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);animation:shim 1200ms linear infinite}
+  @keyframes shim{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+  .cstage{position:relative;height:150px;background:#EDF1EE;overflow:hidden;display:flex;align-items:center;padding:0 14px}
+  .ccard{width:118px;height:78px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 12px 0;flex:none;will-change:transform,opacity}
+  .col.exp .ccard{border-color:var(--signal);border-width:2px}
+  .ccard .ln{background:#E4E9E6}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Моушен-токены · эталон и эксперимент</p>
+    <h1>Слева система,<br>справа ваши значения</h1>
+    <p class="lede">В каждом стенде две колонки. Левая зафиксирована на значениях системы и показывает, как сделано сейчас. Правая настраивается, и её параметры лежат прямо под примером. Сценарий сверху общий для обеих, поэтому сравнение честное.</p>
+
+    <div class="rswitch">
+      <input type="checkbox" id="reduced">
+      <label for="reduced">Режим Reduced</label>
+      <p>Системная настройка «уменьшить анимацию»: перемещения обнуляются, проявление прозрачностью остаётся. Если анимаций нет сразу — настройка уже включена у вас в системе.</p>
+    </div>
+  </header>
+
+  <!-- ==================== 1 ==================== -->
+  <section class="bench">
+    <p class="bench-tag">Стенд 01</p>
+    <h2>Тост: сдвиг и масштаб</h2>
+    <p class="why">Длительность и кривая отвечают за «когда», а transform — за «откуда». Появление без сдвига читается как смена картинки, со сдвигом — как приход элемента: видно направление. Поставьте сдвиг в ноль и масштаб в единицу — получится ровно то, что делает режим Reduced.</p>
+
+    <div class="duo">
+      <div class="col">
+        <div class="cell">
+          <div class="cell-head"><span>эталон</span><span id="a0Spec">240 ms · сдвиг 24</span></div>
+          <div class="tstage">
+            <div class="toast" id="a0Toast">Товар добавлен в корзину<span class="tsub">translateY 24 · opacity</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="row">
+            <span class="plabel">duration</span>
+            <div class="ro">240 ms <em>· токен moderate-02</em></div>
+          </div>
+          <div class="row">
+            <span class="plabel">easing</span>
+            <div class="ro">productive.entrance<br><em>cubic-bezier(0, 0, 0.38, 0.9)</em></div>
+          </div>
+          <div class="row">
+            <span class="plabel">transform</span>
+            <div class="ro">сдвиг 24 px <em>· токен offset-large</em><br>масштаб 1.00 <em>· не используется</em></div>
+          </div>
+          <div class="row">
+            <span class="plabel">уход</span>
+            <div class="ro">150 ms <em>· productive.exit</em><br><em>выход на ступень быстрее входа</em></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col exp">
+        <div class="cell">
+          <div class="cell-head"><span>эксперимент</span><span id="b0Spec">240 ms · сдвиг 24</span></div>
+          <div class="tstage">
+            <div class="toast" id="b0Toast">Товар добавлен в корзину<span class="tsub" id="b0Sub">translateY 24 · scale 1.00</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="row">
+            <span class="plabel">duration</span>
+            <input type="range" id="b0Dur" min="40" max="800" step="10" value="240">
+            <div class="ticks">сейчас <b id="b0DurOut">240</b> ms · ближайший <b id="b0Tok">moderate-02</b></div>
+            <div class="presets" id="b0Presets"></div>
+          </div>
+          <div class="row">
+            <span class="plabel">easing</span>
+            <select id="b0Ease"></select>
+            <div class="curvebox">
+              <canvas id="b0Curve" height="92"></canvas>
+              <div class="cap"><span id="b0Bez">cubic-bezier(0, 0, 0.38, 0.9)</span><span>прогресс / время</span></div>
+            </div>
+          </div>
+          <div class="row">
+            <span class="plabel">сдвиг по вертикали</span>
+            <input type="range" id="b0Off" min="0" max="48" step="1" value="24">
+            <div class="ticks">сейчас <b id="b0OffOut">24</b> px · токены 4 / 8 / 24</div>
+            <div class="presets" id="b0OffPresets"></div>
+          </div>
+          <div class="row">
+            <span class="plabel">масштаб при появлении</span>
+            <input type="range" id="b0Scale" min="0.85" max="1" step="0.01" value="1">
+            <div class="ticks">сейчас <b id="b0ScaleOut">1.00</b> · токен scale-enter 0.96</div>
+          </div>
+          <div class="row">
+            <div class="meters">
+              <div id="b0RedCell"><b id="b0Red">нет</b>равно режиму Reduced</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="act" id="s0Show">Показать тост</button>
+      <button class="act ghost" id="s0Show3">Показать 3 раза</button>
+      <button class="act ghost" id="s0Reset">Сбросить</button>
+    </div>
+  </section>
+  <!-- ==================== 2 ==================== -->
+  <section class="bench">
+    <p class="bench-tag">Стенд 02</p>
+    <h2>Каскад при загрузке каталога</h2>
+    <p class="why">Задержка каждого элемента равна его номеру, умноженному на шаг. Потолок 180 мс не даёт последнему ждать слишком долго.</p>
+
+    <div class="scenario">
+      <div>
+        <span class="plabel">вид компонента</span>
+        <div class="radios">
+          <label><input type="radio" name="s2Type" value="list" checked><span><b>List</b></span></label>
+          <label><input type="radio" name="s2Type" value="cards"><span><b>Card</b></span></label>
+        </div>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <span class="plabel">элементов на экране</span>
+        <input type="range" id="s2Count" min="3" max="12" step="1" value="6">
+        <div class="ticks">сейчас <b id="s2CountOut">6</b> · одинаково в обеих колонках</div>
+      </div>
+    </div>
+
+    <div class="duo">
+      <div class="col">
+        <div class="cell">
+          <div class="cell-head"><span>эталон</span><span id="a2Spec">150 ms · шаг 30</span></div>
+          <div class="phone"><div class="screen">
+            <div class="screen-bar">Каталог</div><div class="screen-body" id="a2Feed"></div>
+          </div></div>
+        </div>
+        <div class="panel">
+          <div class="row">
+            <span class="plabel">duration элемента</span>
+            <div class="ro">150 ms <em>· токен moderate-01</em></div>
+          </div>
+          <div class="row">
+            <span class="plabel">easing</span>
+            <div class="ro">productive.entrance<br><em>cubic-bezier(0, 0, 0.38, 0.9)</em></div>
+          </div>
+          <div class="row">
+            <span class="plabel">каскад</span>
+            <div class="ro">шаг 30 ms <em>· stagger-small</em><br>потолок 180 ms <em>· сжатием</em></div>
+          </div>
+          <div class="row">
+            <div class="meters">
+              <div><b id="a2Eff">30 ms</b>факт. шаг</div>
+              <div><b id="a2Last">150 ms</b>ждёт последний</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col exp">
+        <div class="cell">
+          <div class="cell-head"><span>эксперимент</span><span id="b2Spec">150 ms · шаг 30</span></div>
+          <div class="phone"><div class="screen">
+            <div class="screen-bar">Каталог</div><div class="screen-body" id="b2Feed"></div>
+          </div></div>
+        </div>
+        <div class="panel">
+          <div class="row">
+            <span class="plabel">duration элемента</span>
+            <input type="range" id="b2Dur" min="40" max="800" step="10" value="150">
+            <div class="ticks">сейчас <b id="b2DurOut">150</b> ms · ближайший <b id="b2Tok">moderate-01</b></div>
+            <div class="presets" id="b2Presets"></div>
+          </div>
+          <div class="row">
+            <span class="plabel">easing</span>
+            <select id="b2Ease"></select>
+            <div class="curvebox">
+              <canvas id="b2Curve" height="92"></canvas>
+              <div class="cap"><span id="b2Bez">cubic-bezier(0, 0, 0.38, 0.9)</span><span>прогресс / время</span></div>
+            </div>
+          </div>
+          <div class="row">
+            <span class="plabel">шаг каскада</span>
+            <input type="range" id="b2Step" min="0" max="90" step="5" value="30">
+            <div class="ticks">сейчас <b id="b2StepOut">30</b> ms</div>
+          </div>
+          <div class="row">
+            <span class="plabel">потолок stagger-max 180 ms</span>
+            <div class="radios">
+              <label><input type="radio" name="b2Cap" value="compress" checked><span><b>Сжать шаг</b> — ритм сохраняется</span></label>
+              <label><input type="radio" name="b2Cap" value="clamp"><span><b>Обрезать</b> — хвост слипается</span></label>
+              <label><input type="radio" name="b2Cap" value="off"><span><b>Выключить</b> — видно, зачем он</span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="meters">
+              <div><b id="b2Eff">30 ms</b>факт. шаг</div>
+              <div><b id="b2Last">150 ms</b>ждёт последний</div>
+              <div id="b2CapCell"><b id="b2CapState">не нужен</b>потолок</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="act" id="s2Load">Загрузить экран</button>
+      <button class="act ghost" id="s2More">Догрузить страницу</button>
+      <button class="act ghost" id="s2Reset">Сбросить</button>
+    </div>
+  </section>
+
+  <!-- ==================== 3 ==================== -->
+  <section class="bench">
+    <p class="bench-tag">Стенд 03</p>
+    <h2>Своя кривая против токена</h2>
+    <p class="why">Слева кривая из системы, справа ваша — числами, вставкой строки или перетаскиванием точек на графике.</p>
+
+    <div class="scenario">
+      <div>
+        <span class="plabel">направление</span>
+        <div class="radios">
+          <label><input type="radio" name="s3Dir" value="entrance" checked><span><b>entrance</b> — появляется</span></label>
+          <label><input type="radio" name="s3Dir" value="exit"><span><b>exit</b> — исчезает</span></label>
+          <label><input type="radio" name="s3Dir" value="standard"><span><b>standard</b> — меняет позицию</span></label>
+        </div>
+      </div>
+      <div>
+        <span class="plabel">сравнение кривых</span>
+        <div class="meters" style="margin-top:0">
+          <div><b id="s3QA">44 %</b>эталон за четверть</div>
+          <div><b id="s3QB">— %</b>ваша за четверть</div>
+          <div id="s3DevCell"><b id="s3Dev">— %</b>расхождение</div>
+          <div><b id="s3Peak">— %</b>ваш перелёт</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="duo">
+      <div class="col">
+        <div class="cell">
+          <div class="cell-head"><span>эталон</span><span id="a3Spec">240 ms</span></div>
+          <div class="cstage"><div class="ccard" id="a3Card"><div class="ln"></div><div class="ln short"></div></div></div>
+        </div>
+        <div class="panel">
+          <div class="row">
+            <span class="plabel">duration</span>
+            <input type="range" id="a3Dur" min="40" max="800" step="10" value="240">
+            <div class="ticks">сейчас <b id="a3DurOut">240</b> ms · ближайший <b id="a3Tok">moderate-02</b></div>
+            <div class="presets" id="a3Presets"></div>
+          </div>
+          <div class="row">
+            <span class="plabel">кривая из системы</span>
+            <select id="a3Ease"></select>
+            <div class="curvebox">
+              <canvas id="a3Curve" height="92"></canvas>
+              <div class="cap"><span id="a3Bez">cubic-bezier(0, 0, 0.38, 0.9)</span><span>прогресс / время</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col exp">
+        <div class="cell">
+          <div class="cell-head"><span>эксперимент</span><span id="b3Spec">240 ms</span></div>
+          <div class="cstage"><div class="ccard" id="b3Card"><div class="ln"></div><div class="ln short"></div></div></div>
+        </div>
+        <div class="panel">
+          <div class="row">
+            <span class="plabel">duration</span>
+            <input type="range" id="b3Dur" min="40" max="800" step="10" value="240">
+            <div class="ticks">сейчас <b id="b3DurOut">240</b> ms · ближайший <b id="b3Tok">moderate-02</b></div>
+            <div class="presets" id="b3Presets"></div>
+          </div>
+          <div class="row">
+            <span class="plabel">моя кривая</span>
+            <div class="fieldrow">
+              <input type="text" id="b3Paste" placeholder="вставьте cubic-bezier(...)">
+              <button class="act ghost" id="b3FromA">← из эталона</button>
+            </div>
+            <div class="numrow">
+              <label>x1<input type="number" id="b3n0" step="0.01" min="0" max="1" value="0.4"></label>
+              <label>y1<input type="number" id="b3n1" step="0.01" min="-1" max="2" value="0"></label>
+              <label>x2<input type="number" id="b3n2" step="0.01" min="0" max="1" value="0.2"></label>
+              <label>y2<input type="number" id="b3n3" step="0.01" min="-1" max="2" value="1"></label>
+            </div>
+            <div class="ticks">x ограничены 0–1, y могут выходить — так задаётся перелёт</div>
+            <div class="curvebox">
+              <canvas id="b3Edit" height="92"></canvas>
+              <div class="cap"><span>серая — эталон, синяя — ваша</span><span>тяните точки</span></div>
+            </div>
+            <div class="fieldrow" style="margin-top:9px">
+              <input type="text" id="b3Out" readonly>
+              <button class="act" id="b3Copy">Копировать</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="act" id="s3Play">Проиграть обе</button>
+      <button class="act ghost" id="s3Play5">Проиграть 5 раз подряд</button>
+      <button class="act ghost" id="s3Reset">Сбросить</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ==================== общее ==================== */
+  var reducedEl = document.getElementById('reduced');
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) reducedEl.checked = true;
+  function reduced(){ return reducedEl.checked; }
+
+  /* WAAPI надёжнее CSS-переходов на только что созданных элементах */
+  function anim(el, kf, opts){
+    if (el.getAnimations) el.getAnimations().forEach(function(a){ a.cancel(); });
+    if (!el.animate) return null;
+    return el.animate(kf, opts);
+  }
+
+  var DUR = [
+    { name:'fast-01', ms:70 }, { name:'fast-02', ms:110 }, { name:'moderate-01', ms:150 },
+    { name:'moderate-02', ms:240 }, { name:'slow-01', ms:350 }, { name:'slow-02', ms:550 }
+  ];
+  var EASES = [
+    { id:'linear',    group:'—',               label:'linear',               bez:[0,0,1,1] },
+    { id:'p-std',     group:'productive',      label:'standard',             bez:[0.2,0,0.38,0.9] },
+    { id:'p-ent',     group:'productive',      label:'entrance',             bez:[0,0,0.38,0.9] },
+    { id:'p-exit',    group:'productive',      label:'exit',                 bez:[0.2,0,1,0.9] },
+    { id:'e-std',     group:'expressive',      label:'standard',             bez:[0.4,0.14,0.3,1] },
+    { id:'e-ent',     group:'expressive',      label:'entrance',             bez:[0,0,0.3,1] },
+    { id:'e-exit',    group:'expressive',      label:'exit',                 bez:[0.4,0.14,1,1] },
+    { id:'tw-bounce', group:'особые',          label:'bouncy · с перелётом', bez:[0.49,1.6,0.15,0.96] }
+  ];
+  var SYS_ENT = [0,0,0.38,0.9];                 /* productive.entrance — эталонная кривая */
+
+  function easeById(id){ for (var i=0;i<EASES.length;i++) if (EASES[i].id===id) return EASES[i]; return EASES[2]; }
+  function bezCss(b){ return 'cubic-bezier(' + b[0] + ', ' + b[1] + ', ' + b[2] + ', ' + b[3] + ')'; }
+  function bezName(e){ return e.group === '—' ? e.label : e.group + '.' + e.label.split(' ')[0]; }
+
+  function bezY(b, xt){
+    var lo=0, hi=1, u=0.5, i, mu, x;
+    for (i=0;i<26;i++){ u=(lo+hi)/2; mu=1-u; x=3*mu*mu*u*b[0]+3*mu*u*u*b[2]+u*u*u; if (x<xt) lo=u; else hi=u; }
+    u=(lo+hi)/2; mu=1-u;
+    return 3*mu*mu*u*b[1]+3*mu*u*u*b[3]+u*u*u;
+  }
+  function nearestTok(ms){
+    var best=DUR[0];
+    for (var i=0;i<DUR.length;i++) if (Math.abs(DUR[i].ms-ms) < Math.abs(best.ms-ms)) best=DUR[i];
+    return best;
+  }
+
+  var YMIN = -0.25, YMAX = 1.45;                /* с запасом под перелёт */
+  function fitCanvas(cv){
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.max(cv.parentNode.clientWidth - 16, 100) * dpr;
+    cv.height = 92 * dpr;
+    cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+  }
+  function geom(cv){
+    var dpr = window.devicePixelRatio || 1, w = cv.width/dpr, h = 92, pad = 10;
+    return { w:w, h:h, pad:pad,
+      X:function(x){ return pad + x*(w-pad*2); },
+      Y:function(y){ return pad + (YMAX-y)/(YMAX-YMIN)*(h-pad*2); },
+      iX:function(c){ return (c-pad)/(w-pad*2); },
+      iY:function(c){ return YMAX - (c-pad)/(h-pad*2)*(YMAX-YMIN); } };
+  }
+  function grid(ctx, g){
+    ctx.clearRect(0,0,g.w,g.h);
+    ctx.strokeStyle='#DDE4DF'; ctx.lineWidth=1;
+    [0,1].forEach(function(v){ ctx.beginPath(); ctx.moveTo(0,g.Y(v)); ctx.lineTo(g.w,g.Y(v)); ctx.stroke(); });
+    ctx.strokeStyle='#9AA6A0'; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(g.X(0),g.Y(0)); ctx.lineTo(g.X(1),g.Y(1)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function strokeBez(ctx, g, b, color, width){
+    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.beginPath();
+    for (var i=0;i<=110;i++){
+      var xt=i/110, x=g.X(xt), y=g.Y(bezY(b,xt));
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  function drawCurve(cv, b, color){
+    var ctx=cv.getContext('2d'), g=geom(cv);
+    grid(ctx,g); strokeBez(ctx,g,b,color||'#1E49C9',1.8);
+  }
+
+  /* ползунок длительности с пресетами токенов */
+  function DurCtl(p, onChange){
+    var el=document.getElementById(p+'Dur'), out=document.getElementById(p+'DurOut'),
+        tok=document.getElementById(p+'Tok'), pre=document.getElementById(p+'Presets');
+    DUR.forEach(function(t){
+      var b=document.createElement('button');
+      b.type='button'; b.textContent=t.name+' '+t.ms;
+      b.addEventListener('click', function(){ el.value=t.ms; sync(); });
+      pre.appendChild(b);
+    });
+    function ms(){ return reduced() ? 110 : parseInt(el.value,10); }
+    function sync(){
+      var m=parseInt(el.value,10), t=nearestTok(m);
+      out.textContent=m; tok.textContent=t.name;
+      Array.prototype.forEach.call(pre.children, function(btn,i){ btn.classList.toggle('on', DUR[i].ms===m); });
+      el.disabled=reduced();
+      if (onChange) onChange();
+    }
+    el.addEventListener('input', sync);
+    return { ms: ms, sync: sync };
+  }
+
+  /* список кривых с превью */
+  function EaseCtl(p, defId, onChange){
+    var sel=document.getElementById(p+'Ease'), bez=document.getElementById(p+'Bez'), cv=document.getElementById(p+'Curve');
+    var groups={};
+    EASES.forEach(function(e){
+      var o=document.createElement('option'); o.value=e.id; o.textContent=e.label;
+      if (e.group==='—'){ sel.appendChild(o); return; }
+      if (!groups[e.group]){ groups[e.group]=document.createElement('optgroup'); groups[e.group].label=e.group; sel.appendChild(groups[e.group]); }
+      groups[e.group].appendChild(o);
+    });
+    sel.value=defId;
+    function ease(){ return easeById(sel.value); }
+    function sync(){
+      var e=ease();
+      bez.textContent=bezCss(e.bez);
+      drawCurve(cv, e.bez);
+      sel.disabled=reduced();
+      if (onChange) onChange();
+    }
+    sel.addEventListener('change', sync);
+    window.addEventListener('resize', function(){ fitCanvas(cv); sync(); });
+    fitCanvas(cv);
+    return { ease: ease, sync: sync };
+  }
+
+  /* ==================== 1. ТОСТ: СДВИГ И МАСШТАБ ==================== */
+  var a0Toast=document.getElementById('a0Toast'), b0Toast=document.getElementById('b0Toast');
+  var a0Spec=document.getElementById('a0Spec'),   b0Spec=document.getElementById('b0Spec');
+  var b0Sub=document.getElementById('b0Sub');
+  var b0Off=document.getElementById('b0Off'),     b0OffOut=document.getElementById('b0OffOut');
+  var b0Scale=document.getElementById('b0Scale'), b0ScaleOut=document.getElementById('b0ScaleOut');
+  var b0Red=document.getElementById('b0Red'),     b0RedCell=document.getElementById('b0RedCell');
+  var SYS0_MS = 240, SYS0_OFF = 24, EXIT = [0.2,0,1,0.9];   /* productive.exit */
+  var hide0 = null;
+
+  var d0 = DurCtl('b0', function(){ s0Sync(); });
+  var e0 = EaseCtl('b0', 'p-ent', function(){ s0Sync(); });
+
+  [4, 8, 24].forEach(function(v){
+    var b=document.createElement('button');
+    b.type='button'; b.textContent='offset '+v;
+    b.addEventListener('click', function(){ b0Off.value=v; s0Sync(); });
+    document.getElementById('b0OffPresets').appendChild(b);
+  });
+
+  function off0(){ return reduced() ? 0 : parseInt(b0Off.value,10); }
+  function sc0(){ return reduced() ? 1 : parseFloat(b0Scale.value); }
+
+  function showToast(el, ms, bez, off, sc){
+    var from = 'translateY('+off+'px) scale('+sc+')';
+    el.style.opacity='1'; el.style.transform='none';
+    anim(el, [{opacity:0, transform:from},{opacity:1, transform:'none'}],
+            { duration:ms, easing:bezCss(bez), fill:'backwards' });
+    return from;
+  }
+  function hideToast(el, ms, off, sc){
+    var to = 'translateY('+off+'px) scale('+sc+')';
+    el.style.opacity='0'; el.style.transform=to;
+    anim(el, [{opacity:1, transform:'none'},{opacity:0, transform:to}],
+            { duration:ms, easing:bezCss(EXIT), fill:'backwards' });
+  }
+
+  function show0(){
+    clearTimeout(hide0);
+    var msA = reduced()?110:SYS0_MS, offA = reduced()?0:SYS0_OFF;
+    var msB = d0.ms(), offB = off0(), scB = sc0();
+    showToast(a0Toast, msA, SYS_ENT, offA, 1);
+    showToast(b0Toast, msB, e0.ease().bez, offB, scB);
+    hide0 = setTimeout(function(){
+      hideToast(a0Toast, Math.round(msA*0.62), offA, 1);
+      hideToast(b0Toast, Math.round(msB*0.62), offB, scB);
+    }, 1900);
+  }
+  document.getElementById('s0Show').addEventListener('click', show0);
+  document.getElementById('s0Show3').addEventListener('click', function(){
+    clearTimeout(hide0);
+    var i=0, gap=Math.max(d0.ms(), SYS0_MS)+900;
+    (function next(){ show0(); i++; if (i<3) setTimeout(next, gap); })();
+  });
+  document.getElementById('s0Reset').addEventListener('click', function(){
+    clearTimeout(hide0);
+    [a0Toast,b0Toast].forEach(function(el){
+      if (el.getAnimations) el.getAnimations().forEach(function(a){ a.cancel(); });
+      el.style.opacity='0'; el.style.transform='none';
+    });
+  });
+
+  function s0Sync(){
+    var offB=off0(), scB=sc0();
+    b0OffOut.textContent=offB;
+    b0ScaleOut.textContent=scB.toFixed(2);
+    a0Spec.textContent=(reduced()?110:SYS0_MS)+' ms · сдвиг '+(reduced()?0:SYS0_OFF);
+    b0Spec.textContent=d0.ms()+' ms · сдвиг '+offB;
+    b0Sub.textContent = (offB===0 && scB===1)
+      ? 'только opacity — движения нет'
+      : 'translateY '+offB+' · scale '+scB.toFixed(2);
+
+    var isRed = offB===0 && scB===1;
+    b0Red.textContent = isRed ? 'да' : 'нет';
+    b0RedCell.classList.toggle('hot', isRed);
+
+    b0Off.disabled=reduced(); b0Scale.disabled=reduced();
+  }
+  [b0Off, b0Scale].forEach(function(el){ el.addEventListener('input', s0Sync); });
+  /* ==================== 2. КАСКАД ==================== */
+  var GOODS = [
+    ['Кроссовки Ranger Low','42 · серый','7 990 ₽'],['Худи Baseline','M · графит','4 290 ₽'],
+    ['Рюкзак Carry 22L','чёрный','5 490 ₽'],['Термокружка Steady','450 мл','1 890 ₽'],
+    ['Футболка Plain','L · белый','1 590 ₽'],['Кепка Field','один размер','2 190 ₽'],
+    ['Носки Daily','41–43','890 ₽'],['Ремень Solid','100 см','3 390 ₽'],
+    ['Шапка Knit','один размер','2 490 ₽'],['Перчатки Grip','M · чёрный','2 890 ₽'],
+    ['Шарф Loop','шерсть','3 190 ₽'],['Ботинки Trail Mid','42 размер','11 490 ₽']
+  ];
+  var CAP = 180;
+  var a2Feed=document.getElementById('a2Feed'), b2Feed=document.getElementById('b2Feed');
+  var a2Spec=document.getElementById('a2Spec'), b2Spec=document.getElementById('b2Spec');
+  var a2Eff=document.getElementById('a2Eff'),   a2Last=document.getElementById('a2Last');
+  var b2Eff=document.getElementById('b2Eff'),   b2Last=document.getElementById('b2Last');
+  var b2CapState=document.getElementById('b2CapState'), b2CapCell=document.getElementById('b2CapCell');
+  var b2Step=document.getElementById('b2Step'), b2StepOut=document.getElementById('b2StepOut');
+  var s2Count=document.getElementById('s2Count'), s2CountOut=document.getElementById('s2CountOut');
+  var SYS2_MS = 150, SYS2_STEP = 30;
+  var t2=null, shown2=0;
+
+  var d2 = DurCtl('b2', function(){ s2Sync(); });
+  var e2 = EaseCtl('b2', 'p-ent', function(){ s2Sync(); });
+
+  function s2Type(){ return document.querySelector('input[name="s2Type"]:checked').value; }
+  function b2Mode(){ return document.querySelector('input[name="b2Cap"]:checked').value; }
+  function sysStep(){ return reduced()?0:SYS2_STEP; }
+  function expStep(){ return reduced()?0:parseInt(b2Step.value,10); }
+  function sysMs(){ return reduced()?110:SYS2_MS; }
+
+  function plan(n, step, mode){
+    var raw=(n-1)*step, eff=step, clump=0;
+    var capped = mode!=='off' && raw>CAP && n>1;
+    if (capped && mode==='compress') eff=CAP/(n-1);
+    var ds=[];
+    for (var i=0;i<n;i++){
+      var d=i*eff;
+      if (capped && mode==='clamp' && d>CAP){ d=CAP; clump++; }
+      ds.push(Math.round(d));
+    }
+    return { ds:ds, eff:eff, raw:raw, capped:capped, clump:clump, last: ds.length?ds[ds.length-1]:0 };
+  }
+  function itemHTML(d, type, sk){
+    if (type==='cards')
+      return sk ? '<div class="pic sk"></div><div class="ln sk"></div><div class="ln short sk"></div>'
+                : '<div class="pic"></div><div class="fname">'+d[0]+'</div><div class="fprice">'+d[2]+'</div>';
+    return sk ? '<div class="frow"><div class="thumb sk"></div><div class="flines"><div class="ln sk"></div><div class="ln short sk"></div></div></div>'
+              : '<div class="frow"><div class="thumb"></div><div class="flines"><div class="fname">'+d[0]+'</div><div class="fsub">'+d[1]+'</div></div><div class="fprice">'+d[2]+'</div></div>';
+  }
+  function build(host, type, from, n, sk, append){
+    if (!append) host.innerHTML='';
+    host.className='screen-body'+(type==='cards'?' cards':'');
+    var made=[];
+    for (var i=0;i<n;i++){
+      var el=document.createElement('div');
+      el.className='fitem';
+      el.innerHTML=itemHTML(GOODS[(from+i)%GOODS.length], type, sk);
+      if (sk) el.style.opacity=1;
+      host.appendChild(el); made.push(el);
+    }
+    return made;
+  }
+  function play2(items, ds, ms, bez){
+    var shift = reduced()?0:8, ease=bezCss(bez);
+    items.forEach(function(el,i){
+      el.style.opacity='1'; el.style.transform='none';
+      anim(el, [{opacity:0, transform:'translateY('+shift+'px)'},{opacity:1, transform:'none'}],
+              { duration:ms, delay: ds?ds[i]:0, easing:ease, fill:'backwards' });
+    });
+  }
+  function load2(){
+    clearTimeout(t2);
+    var type=s2Type(), n=parseInt(s2Count.value,10);
+    build(a2Feed,type,0,n,true,false); build(b2Feed,type,0,n,true,false);
+    shown2=n;
+    t2=setTimeout(function(){
+      play2(build(a2Feed,type,0,n,false,false), plan(n,sysStep(),'compress').ds, sysMs(), SYS_ENT);
+      play2(build(b2Feed,type,0,n,false,false), plan(n,expStep(),b2Mode()).ds,   d2.ms(), e2.ease().bez);
+    }, 700);
+  }
+  function more2(){
+    if (!shown2){ load2(); return; }
+    var type=s2Type(), add = type==='cards'?4:3;
+    var ia=build(a2Feed,type,shown2,add,false,true), ib=build(b2Feed,type,shown2,add,false,true);
+    shown2+=add;
+    play2(ia, plan(add,sysStep(),'compress').ds, sysMs(), SYS_ENT);
+    play2(ib, plan(add,expStep(),b2Mode()).ds,   d2.ms(), e2.ease().bez);
+  }
+  document.getElementById('s2Load').addEventListener('click', load2);
+  document.getElementById('s2More').addEventListener('click', more2);
+  document.getElementById('s2Reset').addEventListener('click', function(){
+    clearTimeout(t2); a2Feed.innerHTML=''; b2Feed.innerHTML=''; shown2=0;
+  });
+
+  function s2Sync(){
+    var n=parseInt(s2Count.value,10);
+    var pa=plan(n,sysStep(),'compress'), pb=plan(n,expStep(),b2Mode());
+    s2CountOut.textContent=n;
+    b2StepOut.textContent=expStep();
+
+    a2Spec.textContent=sysMs()+' ms · шаг '+Math.round(pa.eff);
+    b2Spec.textContent=d2.ms()+' ms · шаг '+Math.round(pb.eff);
+    a2Eff.textContent=Math.round(pa.eff)+' ms'; a2Last.textContent=pa.last+' ms';
+    b2Eff.textContent=Math.round(pb.eff)+' ms'; b2Last.textContent=pb.last+' ms';
+
+    var m=b2Mode();
+    if (m==='off') b2CapState.textContent='выключен';
+    else if (!pb.capped) b2CapState.textContent='не нужен';
+    else if (m==='compress') b2CapState.textContent='сжал '+expStep()+' → '+Math.round(pb.eff);
+    else b2CapState.textContent='слиплись '+pb.clump;
+    b2CapCell.classList.toggle('hot', (m==='off' && pb.raw>CAP) || (pb.capped && m==='clamp'));
+
+    b2Step.disabled=reduced(); s2Count.disabled=reduced();
+    document.querySelectorAll('input[name="s2Type"],input[name="b2Cap"]').forEach(function(r){ r.disabled=reduced(); });
+  }
+  [b2Step, s2Count].forEach(function(el){ el.addEventListener('input', s2Sync); });
+  document.querySelectorAll('input[name="b2Cap"]').forEach(function(r){ r.addEventListener('change', s2Sync); });
+  document.querySelectorAll('input[name="s2Type"]').forEach(function(r){
+    r.addEventListener('change', function(){ s2Sync(); if (shown2) load2(); });
+  });
+
+  /* ==================== 3. СВОЯ КРИВАЯ ==================== */
+  var a3Card=document.getElementById('a3Card'), b3Card=document.getElementById('b3Card');
+  var a3Spec=document.getElementById('a3Spec'), b3Spec=document.getElementById('b3Spec');
+  var b3Paste=document.getElementById('b3Paste'), b3Out=document.getElementById('b3Out'), b3Edit=document.getElementById('b3Edit');
+  var s3QA=document.getElementById('s3QA'), s3QB=document.getElementById('s3QB');
+  var s3Dev=document.getElementById('s3Dev'), s3DevCell=document.getElementById('s3DevCell'), s3Peak=document.getElementById('s3Peak');
+  var b3Nums=[0,1,2,3].map(function(i){ return document.getElementById('b3n'+i); });
+  var CUST=[0.4,0,0.2,1], flip3=false, series3=null;
+
+  var d3a = DurCtl('a3', function(){ s3Sync(); });
+  var e3a = EaseCtl('a3', 'p-ent', function(){ s3Sync(); });
+  var d3b = DurCtl('b3', function(){ s3Sync(); });
+
+  function s3Dir(){ return document.querySelector('input[name="s3Dir"]:checked').value; }
+  function clampCust(){
+    CUST[0]=Math.max(0,Math.min(1,CUST[0])); CUST[2]=Math.max(0,Math.min(1,CUST[2]));
+    CUST[1]=Math.max(-1,Math.min(2,CUST[1])); CUST[3]=Math.max(-1,Math.min(2,CUST[3]));
+    CUST=CUST.map(function(v){ return Math.round(v*1000)/1000; });
+  }
+  function pushNums(){ b3Nums.forEach(function(el,i){ el.value=CUST[i]; }); }
+
+  function drawEdit(){
+    var ctx=b3Edit.getContext('2d'), g=geom(b3Edit);
+    grid(ctx,g);
+    strokeBez(ctx,g,e3a.ease().bez,'#9AA6A0',1.4);
+    strokeBez(ctx,g,CUST,'#1E49C9',2);
+    [[0,0,CUST[0],CUST[1]],[1,1,CUST[2],CUST[3]]].forEach(function(q){
+      ctx.strokeStyle='#1E49C9'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(g.X(q[0]),g.Y(q[1])); ctx.lineTo(g.X(q[2]),g.Y(q[3])); ctx.stroke();
+      ctx.fillStyle='#1E49C9'; ctx.beginPath(); ctx.arc(g.X(q[2]),g.Y(q[3]),5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#F1F4F2'; ctx.beginPath(); ctx.arc(g.X(q[2]),g.Y(q[3]),2,0,Math.PI*2); ctx.fill();
+    });
+  }
+  var grab=-1;
+  function local(e){
+    var r=b3Edit.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+    return { x:(e.clientX-r.left)*(b3Edit.width/dpr)/r.width, y:(e.clientY-r.top)*92/r.height };
+  }
+  b3Edit.addEventListener('pointerdown', function(e){
+    var g=geom(b3Edit), p=local(e);
+    var q1=Math.sqrt(Math.pow(p.x-g.X(CUST[0]),2)+Math.pow(p.y-g.Y(CUST[1]),2));
+    var q2=Math.sqrt(Math.pow(p.x-g.X(CUST[2]),2)+Math.pow(p.y-g.Y(CUST[3]),2));
+    grab = Math.min(q1,q2)>16 ? -1 : (q1<=q2?0:1);
+    if (grab>=0) b3Edit.setPointerCapture(e.pointerId);
+  });
+  b3Edit.addEventListener('pointermove', function(e){
+    if (grab<0) return;
+    var g=geom(b3Edit), p=local(e);
+    CUST[grab*2]=g.iX(p.x); CUST[grab*2+1]=g.iY(p.y);
+    clampCust(); pushNums(); s3Sync();
+  });
+  b3Edit.addEventListener('pointerup', function(){ grab=-1; });
+  b3Edit.addEventListener('pointercancel', function(){ grab=-1; });
+
+  b3Nums.forEach(function(el,i){
+    el.addEventListener('input', function(){
+      var v=parseFloat(el.value);
+      if (!isNaN(v)){ CUST[i]=v; clampCust(); s3Sync(); }
+    });
+  });
+
+  /* сначала ищем содержимое cubic-bezier(...), иначе последние 4 числа —
+     так не ломается вставка целой CSS-строки с длительностью впереди */
+  function parseBez(text){
+    var inner=text.match(/cubic-bezier\s*\(([^)]*)\)/i);
+    var nums=((inner?inner[1]:text).match(/-?\d*\.?\d+/g)||[]).map(Number);
+    return nums.length<4 ? null : nums.slice(nums.length-4);
+  }
+  b3Paste.addEventListener('input', function(){
+    var b=parseBez(b3Paste.value);
+    if (b){ CUST=b; clampCust(); pushNums(); s3Sync(); }
+  });
+  document.getElementById('b3FromA').addEventListener('click', function(){
+    CUST=e3a.ease().bez.slice(); clampCust(); pushNums(); b3Paste.value=''; s3Sync();
+  });
+  document.getElementById('b3Copy').addEventListener('click', function(){
+    b3Out.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(b3Out.value).catch(function(){});
+  });
+
+  function playCard(el, bez, ms){
+    var dir=s3Dir(), kf;
+    if (dir==='entrance'){
+      el.style.opacity='1'; el.style.transform='none';
+      kf=[{opacity:0, transform: reduced()?'none':'translateY(36px)'},{opacity:1, transform:'none'}];
+    } else if (dir==='exit'){
+      el.style.opacity='0'; el.style.transform = reduced()?'none':'translateY(36px)';
+      kf=[{opacity:1, transform:'none'},{opacity:0, transform: reduced()?'none':'translateY(36px)'}];
+    } else {
+      var span=Math.max(24, el.parentNode.clientWidth-el.offsetWidth-28);
+      var from=flip3?span:0, to=flip3?0:span;
+      el.style.opacity='1'; el.style.transform='translateX('+to+'px)';
+      kf=[{transform:'translateX('+(reduced()?to:from)+'px)'},{transform:'translateX('+to+'px)'}];
+    }
+    anim(el, kf, { duration:ms, easing:bezCss(bez), fill:'backwards' });
+  }
+  function play3(){
+    playCard(a3Card, e3a.ease().bez, d3a.ms());
+    playCard(b3Card, CUST, d3b.ms());
+    if (s3Dir()==='standard') flip3=!flip3;
+  }
+  document.getElementById('s3Play').addEventListener('click', play3);
+  document.getElementById('s3Play5').addEventListener('click', function(){
+    clearTimeout(series3);
+    var gap=Math.max(d3a.ms(), d3b.ms())+260, i=0;
+    (function next(){ play3(); i++; if (i<5) series3=setTimeout(next, gap); })();
+  });
+  document.getElementById('s3Reset').addEventListener('click', function(){
+    clearTimeout(series3);
+    [a3Card,b3Card].forEach(function(el){
+      if (el.getAnimations) el.getAnimations().forEach(function(a){ a.cancel(); });
+      el.style.opacity='1'; el.style.transform='translateX(0)';
+    });
+    flip3=false;
+  });
+
+  function s3Sync(){
+    var e=e3a.ease();
+    a3Spec.textContent=d3a.ms()+' ms · '+bezName(e);
+    b3Spec.textContent=d3b.ms()+' ms';
+    b3Out.value=bezCss(CUST);
+
+    s3QA.textContent=Math.round(bezY(e.bez,0.25)*100)+' %';
+    s3QB.textContent=Math.round(bezY(CUST,0.25)*100)+' %';
+    var dev=0, peak=0;
+    for (var i=0;i<=200;i++){
+      var xt=i/200, A=bezY(e.bez,xt), B=bezY(CUST,xt);
+      if (Math.abs(A-B)>dev) dev=Math.abs(A-B);
+      if (B>peak) peak=B;
+    }
+    s3Dev.textContent=(dev*100).toFixed(1)+' %';
+    s3DevCell.classList.toggle('hot', dev<0.03);
+    s3Peak.textContent=Math.max(0,(peak-1)*100).toFixed(1)+' %';
+
+    drawEdit();
+    b3Nums.forEach(function(el){ el.disabled=reduced(); });
+    b3Paste.disabled=reduced();
+    document.querySelectorAll('input[name="s3Dir"]').forEach(function(r){ r.disabled=reduced(); });
+  }
+  document.querySelectorAll('input[name="s3Dir"]').forEach(function(r){
+    r.addEventListener('change', function(){
+      [a3Card,b3Card].forEach(function(el){
+        if (el.getAnimations) el.getAnimations().forEach(function(a){ a.cancel(); });
+        el.style.opacity='1'; el.style.transform='translateX(0)';
+      });
+      flip3=false; s3Sync();
+    });
+  });
+  window.addEventListener('resize', function(){ fitCanvas(b3Edit); s3Sync(); });
+  fitCanvas(b3Edit);
+  pushNums();
+
+  /* ==================== режим Reduced ==================== */
+  function syncAll(){
+    d0.sync();  e0.sync();  s0Sync();
+    d2.sync();  e2.sync();  s2Sync();
+    d3a.sync(); e3a.sync(); d3b.sync(); s3Sync();
+  }
+  reducedEl.addEventListener('change', syncAll);
+  syncAll();
+
+})();
+</script>
+</body>
+</html>
